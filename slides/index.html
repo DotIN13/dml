@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+	<title>Double Machine Learning Tutorial</title>
+
+	<link rel="stylesheet" href="dist/reset.css" />
+	<link rel="stylesheet" href="dist/reveal.css" />
+	<link rel="stylesheet" href="dist/theme/simple.css" /> <!-- Using the simple theme for academic look -->
+
+	<!-- Theme used for syntax highlighted code -->
+	<link rel="stylesheet" href="dist/plugin/highlight/monokai.css" />
+
+	<style>
+		.reveal section {
+			text-align: left;
+			/* Academic slides often prefer left alignment for text */
+		}
+
+		.reveal h1,
+		.reveal h2,
+		.reveal h3 {
+			text-transform: none;
+			/* Keep natural casing */
+		}
+
+		.reveal h1 {
+			font-size: 2.0em;
+			text-align: center;
+			margin-bottom: 20px;
+		}
+
+		.reveal h2 {
+			font-size: 1.3em;
+			margin-bottom: 20px;
+			border-bottom: 2px solid #333;
+			padding-bottom: 10px;
+		}
+
+		.reveal h3 {
+			font-size: 1.1em;
+		}
+
+		.reveal p,
+		.reveal li {
+			font-size: 0.75em;
+			margin-bottom: 15px;
+		}
+
+		.reveal ul {
+			margin-left: 1.2em;
+		}
+
+		.reveal .math-block {
+			margin: 15px 0;
+			font-size: 0.85em;
+			text-align: center;
+		}
+
+		.center-text {
+			text-align: center;
+		}
+
+		.highlight-text {
+			color: #d9534f;
+			font-weight: bold;
+		}
+	</style>
+</head>
+
+<body>
+	<div class="reveal">
+		<div class="slides">
+
+			<!-- Title Slide -->
+			<section class="center-text">
+				<h1 style="text-align: left;">Double/Debiased ML</h1>
+				<h3>For Treatment and Structural Parameters</h3>
+				<p><small>Based on Chernozhukov et al. (2018)</small></p>
+				<p><small>2026-05-06</small></p>
+			</section>
+
+			<!-- 1. The Setup -->
+			<section>
+				<h2>1. The Goal: Causal Inference in High Dimensions</h2>
+				<ul>
+					<li><strong>Objective:</strong> Find the true effect of a treatment ($D$) on an outcome ($Y$) while
+						controlling for a massive, messy set of confounding variables ($X$).</li>
+					<li>Traditional econometrics fails because $X$ is too high-dimensional or has complex, non-linear
+						relationships.</li>
+					<li>Machine Learning (ML) excels at handling the complexity of $X$, but ML is designed purely for
+						<em>prediction</em>, not <em>causal inference</em>.
+					</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>The Partially Linear Regression (PLR) Model</h2>
+				<p>We start simple with this PLR model:</p>
+				<div class="math-block">
+					$$Y = D\theta_0 + g_0(X) + U \quad \text{(Outcome Eq.)}$$
+					$$D = m_0(X) + V \quad \text{(Confounding Eq.)}$$
+				</div>
+				<ul>
+					<li>$\theta_0$: The true causal effect (our target parameter).</li>
+					<li>$g_0(X), m_0(X)$: The "nuisance" functions. We don't care about their exact form, but we must
+						control for them.</li>
+					<li>$U, V$: The random statistical noise (residuals). Assumed $\mathbb{E}[U|X,D]=0$ and
+						$\mathbb{E}[V|X]=0$.</li>
+				</ul>
+			</section>
+
+			<!-- 2. The Naive ML Approach -->
+			<section>
+				<h2>2. The Naive ML Approach</h2>
+				<p>What if we simply use an ML model to predict $g_0(X)$ directly?</p>
+				<ul>
+					<li>Train a powerful algorithm (e.g., Random Forest) to predict $\hat{g}_0(X)$.</li>
+					<li>Subtract the prediction from the outcome: $\tilde{Y}_i = Y_i - \hat{g}_0(X_i)$.</li>
+					<li>Run standard Ordinary Least Squares (OLS) on this adjusted outcome:</li>
+				</ul>
+				<div class="math-block">
+					$$\hat{\theta}_0 = \left( \sum_{i=1}^n D_i^2 \right)^{-1} \sum_{i=1}^n D_i \tilde{Y}_i$$
+				</div>
+			</section>
+
+			<section>
+				<h2>Recap: Deriving the OLS Estimator</h2>
+				<p>How do we get that? We minimize the Squared Residuals:</p>
+				<div class="math-block" style="font-size: 0.65em;">
+					$$\text{SSR}(\theta) = \sum_{i=1}^n (\tilde{Y}_i - D_i\theta)^2$$
+				</div>
+				<p>Take the derivative with respect to $\theta$ and set it to zero:</p>
+				<div class="math-block" style="font-size: 0.65em;">
+					$$-2 \sum_{i=1}^n D_i(\tilde{Y}_i - D_i\theta) = 0$$
+				</div>
+				<p>Rearrange to solve for $\hat{\theta}_0$:</p>
+				<div class="math-block" style="font-size: 0.65em;">
+					$$\sum_{i=1}^n D_i \tilde{Y}_i = \hat{\theta}_0 \sum_{i=1}^n D_i^2 \implies \hat{\theta}_0 = \left(
+					\sum_{i=1}^n D_i^2 \right)^{-1} \sum_{i=1}^n D_i \tilde{Y}_i$$
+				</div>
+			</section>
+
+			<section>
+				<h2>Bias for the Naive Approach</h2>
+				<p>If we expand the OLS equation, the error in our estimate breaks down as:</p>
+				<div class="math-block" style="font-size: 0.5em;">
+					$$\sqrt{n}(\hat{\theta}_0 - \theta_0) = \underbrace{ \left( \frac{1}{n} \sum_{i=1}^n D_i^2
+					\right)^{-1} \frac{1}{\sqrt{n}} \sum_{i=1}^n D_i U_i }_{a} + \underbrace{ \left( \frac{1}{n}
+					\sum_{i=1}^n D_i^2 \right)^{-1} \frac{1}{\sqrt{n}} \sum_{i=1}^n D_i (g_0(X_i) - \hat{g}_0(X_i))
+					}_{b}$$
+				</div>
+				<ul>
+					<li><strong>Term $a$:</strong> Normal statistical noise $\sim \mathcal{N}(0, \Sigma)$.</li>
+					<li><strong>Term $b$:</strong> Regularization Bias.</li>
+				</ul>
+				<p>For standard statistical inference, term $b$ must vanish to zero. <strong>It does
+						not.</strong></p>
+			</section>
+
+			<!-- Failure States -->
+			<section>
+				<h2>Failure 1: Regularization Bias (Term $b$)</h2>
+				<div class="math-block">
+					$$b \approx \sqrt{n} \left[ \frac{1}{n} \sum_{i=1}^n D_i(g_0(X_i) - \hat{g}_0(X_i)) \right]$$
+				</div>
+				<ul>
+					<li>ML models use <em>regularization</em> (L1/L2 penalties, early stopping) to prevent high
+						variance.
+					</li>
+					<li>This makes them systematically "slow" to converge to the absolute truth: rate of $n^{-\phi}$
+						(often $n^{-1/4}$).</li>
+					<li>$n^{0.5} \times n^{-0.25} = n^{0.25} \to \infty$. The bias mathematically explodes.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Failure 2: Overfitting Bias</h2>
+				<p>Recall that $D_i = m_0(X_i) + V_i$. If we expand $D_i$ inside term $b$, we find an overfitting
+					component:</p>
+				<div class="math-block" style="font-size: 0.7em;">
+					$$\dots + \frac{1}{\sqrt{n}} \sum_{i=1}^n V_i(g_0(X_i) - \hat{g}_0(X_i))$$
+				</div>
+				<p>If we use the <em>same data</em> to train the ML model and estimate $\theta_0$, the highly complex ML
+					model will "memorize" the noise. The estimation error $\Delta g_i$ becomes correlated with $V_i$.
+				</p>
+				<div class="math-block" style="font-size: 0.7em;">
+					$$E[V_i \cdot \Delta g_i] = E[V_i] \cdot E[\Delta g_i] + Cov(V_i, \Delta g_i)$$
+				</div>
+				<p>Multiplied by the $\sqrt{n}$ scaling factor, this part of term $b$ also accumulates and
+					explodes.</p>
+			</section>
+
+			<!-- 3. The Solution -->
+			<section>
+				<h2>3. The Solution: DML</h2>
+				<p>To safely extract $\theta_0$, we must introduce two critical, mathematically sound components:</p>
+				<ol>
+					<li><strong>Neyman Orthogonalization</strong> (to eliminate Regularization Bias).</li>
+					<li><strong>Cross-Fitting</strong> (to eliminate Overfitting Bias).</li>
+				</ol>
+			</section>
+
+			<section>
+				<h2>Step 1: Neyman Orthogonalization</h2>
+				<p>Instead of just predicting $Y$, we must also model the treatment mechanism $D$. We partial out $X$
+					from <em>both</em>.</p>
+				<ul>
+					<li>Predict $Y$ from $X \to \hat{g}_0(X)$.</li>
+					<li>Predict $D$ from $X \to \hat{m}_0(X)$.</li>
+					<li>Isolate the pure treatment residual: $\hat{V}_i = D_i - \hat{m}_0(X_i)$.</li>
+				</ul>
+				<div class="math-block">
+					$$\check{\theta}_0 = \left( \frac{1}{n} \sum_{i \in I} \hat{V}_i D_i \right)^{-1} \frac{1}{n}
+					\sum_{i \in I} \hat{V}_i(Y_i - \hat{g}_0(X_i))$$
+				</div>
+			</section>
+
+			<section>
+				<h2>The Magic of DML (Term $b^*$)</h2>
+				<p>By doing this "double prediction," the new regularization bias relies strictly on the
+					<strong>product</strong> of the two ML estimation errors:
+				</p>
+				<div class="math-block">
+					$$b^* \approx \frac{1}{\sqrt{n}} \sum_{i \in I} (\hat{m}_0(X_i) - m_0(X_i))(\hat{g}_0(X_i) -
+					g_0(X_i))$$
+				</div>
+				<ul>
+					<li>The bias is bounded by $\sqrt{n} \cdot n^{-(\phi_m + \phi_g)}$.</li>
+					<li>Even if both models converge slowly at $n^{-0.26}$, their product is microscopic: $n^{-0.52}$.
+					</li>
+					<li>Because $0.52 > 0.5$, the $\sqrt{n}$ scaling factor is defeated. The entire bias term collapses
+						to zero.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Step 2: Cross-Fitting</h2>
+				<p>To eliminate Overfitting Bias ($c^*$), the authors mandate <strong>sample splitting</strong>.</p>
+				<ul>
+					<li>Split the total dataset into $K$ equal-sized folds. Let $I_k$ be one fold, and $I_k^c$ be all
+						the rest.</li>
+					<li>Train the nuisance models $\hat{\eta}_{0,k}$ using <em>only</em> the complement data $I_k^c$.
+					</li>
+					<li>Estimate the parameter $\check{\theta}_{0,k}$ on the strictly untouched data $I_k$.</li>
+				</ul>
+				<p>This completely severs the mathematical correlation between the ML estimation errors and the
+					structural noise in the estimation set.</p>
+			</section>
+
+			<!-- 4. Proving Orthogonality -->
+			<section>
+				<h2>4. Proving Neyman Orthogonality</h2>
+				<p>The core condition that mathematically immunizes our estimate against ML errors is:</p>
+				<div class="math-block">
+					$$\partial_\eta \mathbb{E}_P[\psi(W; \theta_0, \eta_0)][\eta - \eta_0] = 0$$
+				</div>
+				<ul>
+					<li>$\psi$: The score function (moment condition).</li>
+					<li>$\eta$: The nuisance parameter functions (ML models).</li>
+					<li>Calculated using a <strong>Gateaux derivative</strong> (pathwise derivative).</li>
+				</ul>
+				<p><em>In plain English:</em> Evaluating the rate of change of the score at the true causal parameter
+					with respect to small ML errors is exactly zero.</p>
+			</section>
+
+			<section>
+				<h2>The Gateaux Derivative Setup</h2>
+				<p>Define an artificial scalar $r \in [0, 1]$ creating a direct path from absolute truth to the ML
+					model's prediction:</p>
+				<div class="math-block">
+					$$\eta_r = \eta_0 + r(\eta - \eta_0)$$
+				</div>
+				<p>For the PLR score function $\psi = (Y - D\theta - g(X))(D - m(X))$:</p>
+				<div class="math-block">
+					$$g_r = g_0 + r(\hat{g} - g_0) \quad \text{and} \quad m_r = m_0 + r(\hat{m} - m_0)$$
+				</div>
+			</section>
+
+			<section>
+				<h2>Evaluating the Derivative</h2>
+				<p>Taking the partial derivative with respect to $r$ using the product rule, and evaluating at $r=0$
+					(the truth):</p>
+				<div class="math-block">
+					$$ \left. \frac{\partial}{\partial r} \psi \right|_{r=0} = -(\hat{g} - g_0) \underbrace{(D -
+					m_0)}_{V} - \underbrace{(Y - D\theta_0 - g_0)}_{U} (\hat{m} - m_0) $$
+				</div>
+				<p>Taking the expectation $\mathbb{E}_P$:</p>
+				<div class="math-block">
+					$$\mathbb{E}_P \left[ -(\hat{g} - g_0) V - U (\hat{m} - m_0) \right] = 0$$
+				</div>
+				<p>Because the structural noise $V$ and $U$ have a conditional mean of zero given $X$, the derivative
+					expects exactly to zero!</p>
+			</section>
+
+			<!-- 5. DML1 vs DML2 -->
+			<section>
+				<h2>5. DML1 vs. DML2</h2>
+				<p>How do we practically aggregate our estimates across the $K$ folds?</p>
+				<ul>
+					<li><strong>DML1 (Estimate, Then Average):</strong><br>
+						Solve for $\check{\theta}_{0,k}$ inside each individual fold such that $\mathbb{E}_{n,k}[\psi] =
+						0$. Then average the parameters together: $\tilde{\theta}_0 = \frac{1}{K} \sum
+						\check{\theta}_{0,k}$.
+					</li>
+					<br>
+					<li><strong>DML2 (Average, Then Estimate):</strong><br>
+						Pool the score functions from <em>all</em> folds together first, then solve for a single global
+						parameter: $\frac{1}{K} \sum \mathbb{E}_{n,k}[\psi] = 0$.
+					</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Why the Authors Recommend DML2</h2>
+				<p>While asymptotically equivalent as $N \to \infty$, <strong>DML2</strong> is explicitly recommended
+					for practical, finite-sample applications.</p>
+				<ul>
+					<li>In DML1, anomalous noise in a single fold can cause the empirical Jacobian to behave
+						erratically, yielding a wildly unstable estimate for that specific fold.</li>
+					<li>In DML2, pooling the estimating equations across the entire dataset <em>before</em> solving
+						smooths out the empirical Jacobian, resulting in much more stable computational behavior.</li>
+				</ul>
+			</section>
+
+			<!-- 6. Applications -->
+			<section>
+				<h2>6. Applications: PLR Models</h2>
+				<p>Two mathematically equivalent Neyman orthogonal score options exist for the Partially Linear
+					Regression model:</p>
+				<p><strong>1. The Direct Score</strong></p>
+				<div class="math-block">
+					$$\psi(W; \theta, \eta) = \{Y - D\theta - g(X)\}(D - m(X))$$
+				</div>
+				<p><strong>2. Robinson's "Partialling-Out" Score</strong></p>
+				<div class="math-block">
+					$$\psi(W; \theta, \eta) = \{Y - \ell(X) - \theta(D - m(X))\}(D - m(X))$$
+				</div>
+				<p>Option 2 is generally easier to use in practice because $\ell(X) = \mathbb{E}[Y|X]$ is a simple
+					conditional mean function that can be trivially estimated by off-the-shelf regressors.</p>
+			</section>
+
+			<section>
+				<h2>Applications: Partially Linear IV Models</h2>
+				<p>What if the treatment $D$ is endogenous (correlated with $U$)? We must introduce an Instrumental
+					Variable $Z$ that affects $D$ but is independent of $U$.</p>
+				<div class="math-block">
+					$$Y = D\theta_0 + g_0(X) + U \quad \text{and} \quad Z = m_0(X) + V$$
+				</div>
+				<p><strong>Robinson-style IV Score:</strong></p>
+				<div class="math-block">
+					$$\psi = (Y - \ell(X) - \theta(D - r(X)))(Z - m(X))$$
+				</div>
+				<p>This requires three ML nuisance models to be trained: $\ell(X)$ predicting $Y$, $m(X)$ predicting
+					$Z$, and $r(X)$ predicting $D$.</p>
+			</section>
+
+			<!-- 7. Heterogeneous Effects -->
+			<section>
+				<h2>7. Fully Heterogeneous Treatment Effects</h2>
+				<p>Section 5 drops the constant, additive effect assumption. Treatment $D$ can now fully interact with
+					covariates $X$:</p>
+				<div class="math-block">
+					$$Y = g_0(D, X) + U$$
+				</div>
+				<p>Because effects differ for everyone, we aim for average target parameters:</p>
+				<ul>
+					<li><strong>ATE (Average Treatment Effect):</strong> The expected effect on the entire population:
+						$\mathbb{E}[g_0(1, X) - g_0(0, X)]$</li>
+					<li><strong>ATTE (Average Treatment Effect on the Treated):</strong> The effect specifically on
+						those who took the treatment: $\mathbb{E}[g_0(1, X) - g_0(0, X) | D = 1]$</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>The Doubly Robust Estimator</h2>
+				<p>The Neyman orthogonal score for the ATE is the classic Robins-Rotnitzky Doubly Robust estimator:</p>
+				<div class="math-block" style="font-size: 0.8em;">
+					$$\psi = \underbrace{(g(1,X) - g(0,X)) - \theta}_{\text{Imputation (Outcome Regression)}} +
+					\underbrace{\frac{D(Y - g(1,X))}{m(X)} - \frac{(1 - D)(Y - g(0,X))}{1 - m(X)}}_{\text{IPW Error
+					Correction}}$$
+				</div>
+				<ul>
+					<li>If the ML outcome model $g(X)$ makes a mistake, the IPW term uses the propensity score $m(X)$ to
+						re-weight those mistakes and add them back to correct the final ATE.</li>
+					<li>Because it relies on the product of errors between the outcome model and the propensity score
+						model, standard ML convergence rates are mathematically sufficient to derive an unbiased
+						parameter.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Local Average Treatment Effects (LATE)</h2>
+				<p>What if individuals are randomly assigned an instrument $Z=1$, but refuse treatment $D=0$
+					(Non-compliance)?</p>
+				<p>The target becomes the LATE (treatment effect strictly for the compliers). It is a high-dimensional
+					version of the Wald Estimator:</p>
+				<div class="math-block">
+					$$\theta_0 = \frac{\mathbb{E}[\mu(1, X)] - \mathbb{E}[\mu(0, X)]}{\mathbb{E}[m(1, X)] -
+					\mathbb{E}[m(0, X)]}$$
+				</div>
+				<p>The massive score function applies the Doubly Robust error-correction logic to <em>both</em> the
+					numerator and the denominator simultaneously.</p>
+			</section>
+
+			<!-- 8. Empirical Examples -->
+			<section>
+				<h2>8. Empirical Validations</h2>
+				<ul>
+					<li><strong>PA Reemployment Bonus (RCT):</strong> Clean math showing a cash bonus systematically
+						reduces unemployment duration (ATE $\approx -0.08$).</li>
+					<li><strong>401(k) Eligibility (Observational):</strong> Stripped away heavy income/education
+						confounding variables. The naive estimate ($\$19,559$) dropped down to the true causal effect
+						($\sim \$8,000$).</li>
+					<li><strong>Institutions and Growth (IV):</strong> Controlled for complex geography to show strong,
+						inclusive institutions (property rights) inherently cause higher GDP.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Main Conclusions</h2>
+				<p>The authors end by proving DML works robustly in the real world:</p>
+				<ol>
+					<li><strong>Algorithm Independence:</strong> Because of the Neyman orthogonal scores, the final
+						causal estimate remains highly stable whether you employ Random Forests, Neural Networks, or
+						Lasso.</li>
+					<li><strong>Sample Splitting Variance:</strong> The statistical noise introduced by cross-fitting is
+						negligible relative to the overall magnitude of the conclusions.</li>
+				</ol>
+				<br><br>
+				<p class="highlight-text center-text" style="font-size: 1.1em; padding-top: 20px;">DML allows
+					researchers to safely leverage modern ML algorithms for rigorous causal inference.</p>
+			</section>
+
+		</div>
+	</div>
+
+	<script src="dist/reveal.js"></script>
+	<script src="dist/plugin/notes.js"></script>
+	<script src="dist/plugin/markdown.js"></script>
+	<script src="dist/plugin/highlight.js"></script>
+	<script src="dist/plugin/math.js"></script>
+	<script>
+		Reveal.initialize({
+			hash: true,
+			slideNumber: 'c/t',
+			transition: 'slide',
+			plugins: [RevealMarkdown, RevealHighlight, RevealNotes, RevealMath],
+			katex: {
+				version: 'latest',
+				delimiters: [
+					{ left: '$$', right: '$$', display: true },
+					{ left: '$', right: '$', display: false },
+					{ left: '\\(', right: '\\)', display: false },
+					{ left: '\\[', right: '\\]', display: true }
+				]
+			}
+		});
+	</script>
+</body>
+
+</html>

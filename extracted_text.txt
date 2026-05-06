@@ -1,0 +1,459 @@
+Double/Debiased Machine Learning for Treatment
+and Structural Parameters
+Victor Chernozhukov†, Denis Chetverikov‡, Mert Demirer†
+Esther Duflo†, Christian Hansen§, Whitney Newey†, James Robins⋆
+†Massachusetts Institute of Technology, 50 Memorial Drive,
+Cambridge, MA, 02139, USA
+E-mail: vchern@mit.edu, mdemirer@mit.edu, duflo@mit.edu, wnewey@mit.edu
+†University of California Los Angeles, 315 Portola Plaza,
+Los Angeles, CA 90095
+E-mail: chetverikov@econ.ucla.edu
+§University of Chicago, 5807 S. Woodlawn Ave., Chicago, IL 60637
+E-mail: chansen1@chicagobooth.edu
+⋆Harvard University, 677 Huntington Avenue Boston, Massachusetts 02115
+E-mail: robins@hsph.harvard.edu
+Received: June 2014
+Summary We revisit the classic semiparametric problem of inference on a low
+dimensional parameter θ0in the presence of high-dimensional nuisance parameters
+η0. We depart from the classical setting by allowing for η0to be so high-dimensional
+that the traditional assumptions, such as Donsker properties, that limit complexity
+of the parameter space for this object break down. To estimate η0, we consider the
+use of statistical or machine learning (ML) methods which are particularly well-suited
+to estimation in modern, very high-dimensional cases. ML methods perform well by
+employing regularization to reduce variance and trading off regularization bias with
+overfitting in practice. However, both regularization bias and overfitting in estimating
+η0cause a heavy bias in estimators of θ0that are obtained by naively plugging ML
+estimators of η0into estimating equations for θ0. This bias results in the naive estimator
+failing to be N−1/2consistent, where Nis the sample size. We show that the impact
+of regularization bias and overfitting on estimation of the parameter of interest θ0can
+be removed by using two simple, yet critical, ingredients: (1) using Neyman-orthogonal
+moments/scores that have reduced sensitivity with respect to nuisance parameters to
+estimate θ0, and (2) making use of cross-fitting which provides an efficient form of
+data-splitting. We call the resulting set of methods double or debiased ML (DML). We
+verify that DML delivers point estimators that concentrate in a N−1/2-neighborhood
+of the true parameter values and are approximately unbiased and normally distributed,
+which allows construction of valid confidence statements. The generic statistical theory
+of DML is elementary and simultaneously relies on only weak theoretical requirements
+which will admit the use of a broad array of modern ML methods for estimating the
+nuisance parameters such as random forests, lasso, ridge, deep neural nets, boosted
+trees, and various hybrids and ensembles of these methods. We illustrate the general
+theory by applying it to provide theoretical properties of DML applied to learn the main
+regression parameter in a partially linear regression model, DML applied to learn the
+coefficient on an endogenous variable in a partially linear instrumental variables model,
+DML applied to learn the average treatment effect and the average treatment effect
+on the treated under unconfoundedness, and DML applied to learn the local average
+treatment effect in an instrumental variables setting. In addition to these theoretical
+applications, we also illustrate the use of DML in three empirical examples.arXiv:1608.00060v7  [stat.ML]  3 Nov 2024
+2 CCDDHNR
+1. INTRODUCTION AND MOTIVATION
+1.1. Motivation
+We develop a series of simple results for obtaining root- Nconsistent estimation, where N
+is the sample size, and valid inferential statements about a low-dimensional parameter of
+interest, θ0, in the presence of a high-dimensional or “highly complex” nuisance parame-
+ter,η0. The parameter of interest will typically be a causal parameter or treatment effect
+parameter, and we consider settings in which the nuisance parameter will be estimated
+using machine learning (ML) methods such as random forests, lasso or post-lasso, neu-
+ral nets, boosted regression trees, and various hybrids and ensembles of these methods.
+These ML methods are able to handle many covariates and provide natural estimators
+of nuisance parameters when these parameters are highly complex. Here, highly complex
+formally means that the entropy of the parameter space for the nuisance parameter is
+increasing with the sample size in a way that moves us outside of the traditional frame-
+work considered in the classical semi-parametric literature where the complexity of the
+nuisance parameter space is taken to be sufficiently small. Offering a general and simple
+procedure for estimating and doing inference on θ0that is formally valid in these highly
+complex settings is the main contribution of this paper.
+Example 1.1. (Partially Linear Regression) As a lead example, consider the fol-
+lowing partially linear regression (PLR) model as in Robinson (1988):
+Y=Dθ0+g0(X) +U, E[U|X, D ] = 0, (1.1)
+D=m0(X) +V, E[V|X] = 0, (1.2)
+where Yis the outcome variable, Dis the policy/treatment variable of interest, vector
+X= (X1, ..., X p)
+consists of other controls, and UandVare disturbances.1The first equation is the
+main equation, and θ0is the main regression coefficient that we would like to infer. If
+Dis exogenous conditional on controls X,θ0has the interpretation of the treatment
+effect (TE) parameter or “lift” parameter in business applications. The second equation
+keeps track of confounding, namely the dependence of the treatment variable on controls.
+This equation is not of interest per se but is important for characterizing and remov-
+ing regularization bias. The confounding factors Xaffect the policy variable Dvia the
+function m0(X) and the outcome variable via the function g0(X). In many applications,
+the dimension pof vector Xis large relative to N. To capture the feature that pis not
+vanishingly small relative to the sample size, modern analyses then model pasincreasing
+with the sample size, which causes traditional assumptions that limit the complexity of
+the parameter space for the nuisance parameters η0= (m0, g0) to fail. ■
+Regularization Bias. A naive approach to estimation of θ0using ML methods would
+be, for example, to construct a sophisticated ML estimator Dbθ0+bg0(X) for learning the
+1We consider the case where Dis a scalar for simplicity. Extension to the case where Dis a vector
+of fixed, finite dimension is accomplished by introducing an equation like (1.2) for each element of the
+vector.
+DML 3
+regression function Dθ0+g0(X).2Suppose, for the sake of clarity, that we randomly split
+the sample into two parts: a main part of size n, with observation numbers indexed by
+i∈I, and an auxiliary part of size N−n, with observations indexed by i∈Ic. For
+simplicity, we take n=N/2 for the moment and turn to more general cases which cover
+unequal split-sizes, using more than one split, and achieving the same efficiency as if the
+full sample were used for estimating θ0in the formal development in Section 3. Suppose
+bg0is obtained using the auxiliary sample and that, given this bg0, the final estimate of θ0
+is obtained using the main sample:
+bθ0=1
+nX
+i∈ID2
+i−11
+nX
+i∈IDi(Yi−bg0(Xi)). (1.3)
+The estimator bθ0will generally have a slower than 1 /√nrate of convergence, namely,
+|√n(bθ0−θ0)| →P∞. (1.4)
+As detailed below, the driving force behind this “inferior” behavior is the bias in learning
+g0. Figure 1 provides a numerical illustration of this phenomenon for a naive ML estimator
+based on a random forest in a simple computational experiment.
+To heuristically illustrate the impact of the bias in learning g0, we can decompose the
+scaled estimation error in bθ0as
+√n(bθ0−θ0) =1
+nX
+i∈ID2
+i−11√nX
+i∈IDiUi
+| {z }
+:=a+1
+nX
+i∈ID2
+i−11√nX
+i∈IDi(g0(Xi)−bg0(Xi))
+| {z }
+:=b.
+The first term is well-behaved under mild conditions, obeying a;N(0,¯Σ) for some ¯Σ.
+Term bis the regularization bias term, which is not centered and diverges in general.
+Indeed, we have
+b= (EDi2)−11√nX
+i∈Im0(Xi)(g0(Xi)−bg0(Xi)) +oP(1)
+to the first order. Heuristically, bis the sum of nterms that do not have mean zero,
+m0(Xi)(g0(Xi)−bg0(Xi)), divided by√n. These terms have non-zero mean because,
+in high dimensional or otherwise highly complex settings, we must employ regularized
+estimators - such as lasso, ridge, boosting, or penalized neural nets - for informative
+learning to be feasible. The regularization in these estimators keeps the variance of the
+estimator from exploding but also necessarily induces substantive biases in the estimator
+bg0ofg0. Specifically, the rate of convergence of (the bias of) bg0tog0in the root mean
+squared error sense will typically be n−φgwith φg<1/2. Hence, we expect bto be of
+stochastic order√nn−φg→ ∞ since Diis centered at m0(Xi)̸= 0, which then implies
+(1.4).
+Overcoming Regularization Biases using Orthogonalization. Now consider a
+second construction that employs an “orthogonalized” formulation obtained by directly
+partialling out the effect of Xfrom Dto obtain the orthogonalized regressor V=D−
+m0(X). Specifically, we obtain bV=D−bm0(X), where bm0is an ML estimator of m0
+2For instance, we could use lasso if we believe g0is well-approximated by a sparse linear combination of
+prespecified functions of X. In other settings, we could, for example, use iterative methods that alternate
+between random forests, for estimating g0, and least squares, for estimating θ0.
+4 CCDDHNR
+-0.2-0.15-0.1-0.05 00.050.10.150.2012345678910Non-Orthogonal, n = 500, p = 20
+Simulation
+N(0, 's)
+-0.2-0.15-0.1-0.05 00.050.10.150.2012345678910Orthogonal, n = 500, p = 20
+Simulation
+N(0, 's)1
+Figure 1 .Left Panel: Behavior of a conventional (non-orthogonal) ML estimator, bθ0, in the partially
+linear model in a simple simulation experiment where we learn g0using a random forest. The g0in this
+experiment is a very smooth function of a small number of variables, so the experiment is seemingly
+favorable to the use of random forests a priori. The histogram shows the simulated distribution of the
+centered estimator, bθ0−θ0. The estimator is badly biased, shifted much to the right relative to the
+true value θ0. The distribution of the estimator (approximated by the blue histogram) is substantively
+different from a normal approximation (shown by the red curve) derived under the assumption that the
+bias is negligible. Right Panel: Behavior of the orthogonal, DML estimator, ˇθ0, in the partially linear
+model in a simple experiment where we learn nuisance functions using random forests. Note that the
+simulated data are exactly the same as those underlying left panel. The simulated distribution of the
+centered estimator, ˇθ0−θ0, (given by the blue histogram) illustrates that the estimator is approximately
+unbiased, concentrates around θ0, and is well-approximated by the normal approximation obtained in
+Section 3 (shown by the red curve).
+obtained using the auxiliary sample of observations. We are now solving an auxiliary
+prediction problem to estimate the conditional mean of Dgiven X, so we are doing
+“double prediction” or “double machine learning”.
+After partialling the effect of Xout from Dand obtaining a preliminary estimate of g0
+from the auxiliary sample as before, we may formulate the following “debiased” machine
+learning estimator for θ0using the main sample of observations:
+ˇθ0=1
+nX
+i∈IbViDi−11
+nX
+i∈IbVi(Yi−bg0(Xi)).3(1.5)
+By approximately orthogonalizing Dwith respect to Xand approximately removing the
+direct effect of confounding by subtracting an estimate of g0,ˇθ0removes the effect of
+regularization bias that contaminates (1.3). The formulation of ˇθ0also provides direct
+links to both the classical econometric literature, as the estimator can clearly be inter-
+preted as a linear instrumental variable (IV) estimator, and to the more recent literature
+on debiased lasso in the context where g0is taken to be well-approximated by a sparse
+3In Section 4, we also consider another debiased estimator, based on the partialling-out approach of
+Robinson (1988):
+ˇθ0=1
+nX
+i∈IbVibVi−11
+nX
+i∈IbVi(Yi−bℓ0(Xi)), ℓ 0(X) = E[ Y|X].
+DML 5
+linear combination of prespecified functions of X; see, e.g., Belloni et al. (2013); Zhang
+and Zhang (2014); Javanmard and Montanari (2014b); van de Geer et al. (2014); Belloni
+et al. (2014); and Belloni et al. (2014).4
+To illustrate the benefits of the auxiliary prediction step and estimating θ0with ˇθ0,
+we sketch the properties of ˇθ0here. We can decompose the scaled estimation error of ˇθ0
+into three components:√n(ˇθ0−θ0) =a∗+b∗+c∗.
+The leading term, a∗, will satisfy
+a∗= (EV2)−11√nX
+i∈IViUi;N(0,Σ)
+under mild conditions. The second term, b∗, captures the impact of regularization bias
+in estimating g0andm0. Specifically, we will have
+b∗= (EV2)−11√nX
+i∈I(bm0(Xi)−m0(Xi))(bg0(Xi)−g0(Xi)),
+which now depends on the product of the estimation errors in bm0andbg0. Because this
+term depends only on the product of the estimation errors, it can vanish under a broad
+range of data-generating processes. Indeed, this term is upper-bounded by√nn−(φm+φg),
+where n−φmandn−φgare respectively the rates of convergence of bm0tom0andbg0to
+g0; and this upper bound can clearly vanish even though both m0andg0are estimated
+at relatively slow rates. Verifying that ˇθ0has good properties then requires that the
+remainder term, c∗, is sufficiently well-behaved. Sample-splitting will play a key role in
+allowing us to guarantee that c∗=oP(1) under weak conditions as outlined below and
+discussed in detail in Section 3.
+The Role of Sample Splitting in Removing Bias Induced by Overfitting.
+Our analysis makes use of sample-splitting which plays a key role in establishing that
+remainder terms, like c∗, vanish in probability. In the partially linear model, we have
+that the remainder c∗contains terms like
+1√nX
+i∈IVi(bg0(Xi)−g0(Xi)) (1.6)
+that involve 1 /√nnormalized sums of products of structural unobservables from model
+(1.1)-(1.2) with estimation errors in learning the nuisance functions g0andm0and need
+to be shown to vanish in probability. The use of sample splitting allows simple and tight
+control of such terms. To see this, assume that observations are independent and recall
+thatbg0is estimated using only observations in the auxiliary sample. Then, conditioning
+on the auxiliary sample and recalling that E[ Vi|Xi] = 0, it is easy to verify that term
+(1.6) has mean zero and variance of order
+1
+nX
+i∈I(bg0(Xi)−g0(Xi))2→P0.
+Thus, the term (1.6) vanishes in probability by Chebyshev’s inequality.
+While sample splitting allows us to deal with remainder terms such as c∗, its direct
+4Each of these works differs in terms of detail but can be viewed through the lens of either “debiasing” or
+“orthogonalization” to alleviate the impact of regularization bias on subsequent estimation and inference.
+6 CCDDHNR
+application does have the drawback that the estimator of the parameter of interest only
+makes use of the main sample which may result in a substantial loss of efficiency as we
+are only making use of a subset of the available data. However, we can flip the role of the
+main and auxiliary samples to obtain a second version of the estimator of the parameter
+of interest. By averaging the two resulting estimators, we may regain full efficiency.
+Indeed, the two estimators will be approximately independent, so simply averaging them
+offers an efficient procedure. We call this sample splitting procedure where we swap the
+roles of main and auxiliary samples to obtain multiple estimates and then average the
+results cross-fitting . We formally define this procedure and discuss a K-fold version of
+cross-fitting in Section 3.
+Without sample splitting, terms such as (1.6) may not vanish and can lead to poor
+performance of estimators of θ0. The difficulty arises because model errors, such as Vi,
+and estimation errors, such as bg0(Xi)−g0(Xi), are generally related because the data
+for observation iis used in forming the estimator bg0. The association may then lead to
+poor performance of an estimator of θ0that makes use of bg0as a plug-in estimator for
+g0even when this estimator converges at a very favorable rate, say N−1/2+ϵ.
+As an artificial but illustrative example of the problems that may result from overfit-
+ting, let bg0(Xi) =g0(Xi) + (Yi−g0(Xi))/N1/2−ϵfor any iin the sample used to form
+estimator bg0, and note that the second term provides a simple model that captures over-
+fitting of the outcome variable within the estimation sample. This estimator is excellent
+in terms of rates: If the Ui’s and Di’s are bounded, bg0converges uniformly to g0at
+the nearly parametric rate N−1/2+ϵ. Despite this fast rate of convergence, term c∗now
+explodes if we do not use sample splitting. For example, suppose that the full sample is
+used to estimate both bg0andˇθ0. A simple calculation then reveals that term c∗becomes
+1√
+NNX
+i=1Vi(bg0(Xi)−g0(Xi))∝Nϵ→ ∞ .
+This bias due to overfitting is illustrated in the left panel of Figure 2. The histogram
+in the figure gives a simulated distribution for the studentized ˇθresulting from using the
+full sample and the contrived estimator bg(Xi) given above. We can see that the histogram
+is shifted markedly to the left demonstrating substantial bias resulting from overfitting.
+The right panel of Figure 2 also illustrates that this bias is completely removed by
+sample splitting. The results the right panel of Figure 2 make use of the two-fold cross-
+fitting procedure discussed above using the estimator ˇθand the contrived estimator
+bg(Xi) exactly as in the left panel. The difference is that bg(Xi) is formed in one half of
+the sample and then ˇθis estimated using the other half of the sample. This procedure
+is then repeated swapping the roles of the two samples and the results are averaged. We
+can see that the substantial bias from the full sample estimator has been removed and
+that the spread of the histogram corresponding to the cross-fit estimator is roughly the
+same as that of the full sample estimator clearly illustrating the bias-reduction property
+and efficiency of the cross-fitting procedure.
+A less contrived example that highlights the improvements brought by sample-splitting
+is the sparse high-dimensional instrumental variable (IV) model analyzed in Belloni et al.
+(2012). Specifically, they consider the IV model
+Y=Dθ0+ϵ
+where E[ ϵ|D]̸= 0 but instruments Zexist such that E[ D|Z] is not a constant and
+DML 7
+Figure 2 .This figure illustrates how the bias resulting from overfitting in the estimation of nuisance
+functions can cause the main estimator ˇθ0to be biased and how sample splitting completely eliminates
+this problem. Left Panel: The histogram shows the finite-sample distribution of ˇθ0in the partially
+linear model where nuisance parameters are estimated with overfitting using the full sample, i.e. without
+sample splitting. The finite-sample distribution is clearly shifted to the left of the true parameter value
+demonstrating the substantial bias. Right Panel: The histogram shows the finite-sample distribution
+ofˇθ0in the partially linear model where nuisance parameters are estimated with overfitting using the
+cross-fitting sample-splitting estimator. Here, we see that the use of sample-splitting has completely
+eliminated the bias induced by overfitting.
+E[ϵ|Z] = 0. Within this model, Belloni et al. (2012) focus on the problem of estimating the
+optimal instrument, η0(Z) = E[ D|Z] using lasso-type methods. If η0(Z) is approximately
+sparse in the sense that only sterms of the dictionary of series transformations B(Z) =
+(B1(Z), . . . , B p(Z)) are needed to approximate the function accurately, Belloni et al.
+(2012) require that s2≪nto establish their asymptotic results when sample splitting is
+not used but show that these results continue to hold under the much weaker requirement
+that s≪nif one employs sample splitting. We note that this example provides a
+prototypical example where Neyman orthogonality holds and ML methods can usefully
+be adopted to aid in learning structural parameters of interest. We also note that the
+weaker conditions required when using sample sample-splitting would also carry over to
+sparsity-based estimators in the partially linear model cited above. We discuss this in
+more detail in Section 4.
+While we find substantial appeal in using sample-splitting, one may also use empirical
+process methods to verify that biases introduced due to overfitting are negligible. For
+example, consider the problematic term in the partially linear model described previously,
+1√nP
+i∈IVi(bg0(Xi)−g0(Xi)). This term is clearly bounded by
+sup
+g∈GN1√nX
+i∈IVi(g(Xi)−g0(Xi)), (1.7)
+where GNis the smallest class of functions that contains estimators of g0,bg, with high
+probability. In conventional semiparametric statistical and econometric analysis, the com-
+plexity of GNis controlled by invoking Donsker conditions which allow verification that
+terms such as (1.7) vanish asymptotically. Importantly, Donsker conditions require that
+GNhas bounded complexity, specifically a bounded entropy integral. Because of the latter
+property, Donsker conditions are inappropriate in settings using ML methods where the
+dimension of Xis modeled as increasing with the sample size and estimators necessarily
+8 CCDDHNR
+live in highly complex spaces. For example, Donsker conditions rule out even the simplest
+linear parametric model with high-dimensional regressors with parameter space given by
+the Euclidean ball with the unit radius:
+GN={x7→g(x) =x′θ;θ∈RpN:∥θ∥⩽1}.
+The entropy of this model, as measured by the logarithm of the covering number, grows
+at the rate pN. Without invoking Donsker conditions, one may still show that terms
+such as (1.7) vanish as long as GN’s entropy does not increase with Ntoo rapidly. A
+fairly general treatment is given in Belloni et al. (2017) who provide a set of conditions
+under which terms like c∗can vanish making use of the full sample. However, these
+conditions on the growth of entropy could result in unnecessarily strong restrictions on
+model complexity, such as very strict requirements on sparsity in the context of lasso
+estimation as demonstrated in IV example mentioned above. Sample splitting allows one
+to obtain good results under very weak conditions.
+Neyman Orthogonality and Moment Conditions. Now we turn to a generaliza-
+tion of the orthogonalization principle above. The first “conventional” estimator bθ0given
+in (1.3) can be viewed as a solution to estimating equations
+1
+nX
+i∈Iφ(W;bθ0,bg0) = 0 ,
+where φis a known “score” function and bg0is the estimator of the nuisance parameter
+g0. For example, in the partially linear model above, the score function is φ(W;θ, g) =
+(Y−θD−g(X))D.It is easy to see that this score function φis sensitive to biased
+estimation of g. Specifically, the Gateaux derivative operator with respect to gdoes not
+vanish:
+∂gEφ(W;θ0, g0)[g−g0]̸= 0.5
+The proofs of the general results in Section 3 show that this term’s vanishing is a key to
+establishing good behavior of an estimator for θ0.
+By contrast the orthogonalized or double/debiased ML estimator ˇθ0given in (1.5)
+solves
+1
+nX
+i∈Iψ(W;ˇθ0,bη0) = 0 ,
+where bη0is the estimator of the nuisance parameter η0andψis an orthogonalized or
+debiased “score” function that satisfies the property that the Gateaux derivative operator
+with respect to ηvanishes when evaluated at the true parameter values:
+∂ηEψ(W;θ0, η0)[η−η0] = 0. (1.8)
+We refer to property (1.8) as “Neyman orthogonality” and to ψas the Neyman orthogonal
+score function due to the fundamental contributions in Neyman (1959) and Neyman
+(1979), where this notion was introduced. Intuitively, the Neyman orthogonality condition
+means that the moment conditions used to identify θ0are locally insensitive to the value
+of the nuisance parameter which allows one to plug-in noisy estimates of these parameters
+without strongly violating the moment condition. In the partially linear model (1.1)-(1.2),
+the estimator ˇθ0uses the score function ψ(W;θ, η) = (Y−Dα−g(X))(D−m(X)),with
+5See Section 2 for the definition of the Gateaux derivative operator.
+DML 9
+the nuisance parameter being η= (m, g). It is easy to see that these score functions ψare
+not sensitive to biased estimation of η0in the sense that (1.8) holds. The proofs of the
+general results in Section 3 show that this property and sample splitting are two generic
+keys that allow establishing good behavior of an estimator for θ0.
+1.2. Literature Overview
+Our paper builds upon two important bodies of research within the semiparametric liter-
+ature. The first is the literature on obtaining√
+N-consistent and asymptotically normal
+estimates of low-dimensional objects in the presence of high-dimensional or nonparamet-
+ric nuisance functions. The second is the literature on the use of sample-splitting to relax
+entropy conditions. We provide links to each of these literatures in turn.
+The problem we study is obviously related to the classical semiparametric estimation
+framework which focuses on obtaining√
+N-consistent and asymptotically normal esti-
+mates for low-dimensional components with nuisance parameters estimated by conven-
+tional nonparametric estimators such as kernels or series. See, for example, the work by
+Levit (1975), Ibragimov and Hasminskii (1981), Bickel (1982), Robinson (1988), Newey
+(1990), van der Vaart (1991), Andrews (1994a), Newey (1994), Newey et al. (1998),
+Robins and Rotnitzky (1995), Linton (1996), Bickel et al. (1998), Chen et al. (2003),
+Newey et al. (2004), van der Laan and Rose (2011), and Ai and Chen (2012). Neyman
+orthogonality (1.8), introduced by Neyman (1959), plays a key role in optimal testing
+theory and adaptive estimation, semiparametric learning theory and econometrics, and,
+more recently, targeted learning theory. For example, Andrews (1994a), Newey (1994) and
+van der Vaart (1998) provide a general set of results on estimation of a low-dimensional
+parameter θ0in the presence of nuisance parameters η0. Andrews (1994a) uses Ney-
+man orthogonality (1.8) and Donsker conditions to demonstrate the key equicontinuity
+condition
+1√nX
+i∈I
+ψ(Wi;θ0,bη)−Z
+ψ(w;θ0,bη)dP(w)−ψ(Wi;θ0, η0)
+→P0,
+which reduces to (1.6) in the partially linear regression model. Newey (1994) gives condi-
+tions on estimating equations and nuisance function estimators so that nuisance function
+estimators do not affect the limiting distribution of parameters of interest, providing a
+semiparametric version of Neyman orthogonality. van der Vaart (1998) discusses use of
+semiparametrically efficient scores to define estimators that solve estimating equations
+setting averages of efficient scores to zero. He also uses efficient scores to define k-step
+estimators, where a preliminary estimator is used to estimate the efficient score and then
+updating is done to further improve estimation; see also comments below on the use of
+sample-splitting.
+There is also a related targeted maximum likelihood learning approach, introduced in
+Scharfstein et al. (1999) in the context of treatments effects analysis and substantially
+generalized by van der Laan and Rubin (2006). van der Laan and Rubin (2006) use max-
+imum likelihood in a least favorable direction and then perform “one-step” or “k-step”
+updates using the estimated scores in an effort to better estimate the target parameter.6
+This procedure is like the least favorable direction approach in semiparametrics; see, for
+6Targeted minimum loss estimation, which shares similar properties, is also discussed in e.g. van der
+Laan and Rose (2011) and van der Laan (2015).
+10 CCDDHNR
+example, Severini and Wong (1992). The introduction of the likelihood introduces major
+benefits such as allowing simple and natural imposition of constraints inherent in the
+data, such as support restrictions when the outcome is binary or censored, and permit-
+ting the use of likelihood cross-validation to choose the nuisance parameter estimator.
+This data adaptive choice of the nuisance parameter has been dubbed the “super learner”
+by van der Laan et al. (2007). In subsequent work, van der Laan and Rose (2011) empha-
+size the use of ML methods to estimate the nuisance parameters for use with the super
+learner. Much of this work, including recent work such as Luedtke and van der Laan
+(2016), Toth and van der Laan (2016), and Zheng et al. (2016), focuses on formal results
+under a Donsker condition, though the use of sample splitting to relax these conditions
+has also been advocated in the targeted maximum likelihood setting as discussed below.
+The Donsker condition is a powerful classical condition that allows rich structures for
+fixed function classes G, but it is unfortunately unsuitable for high-dimensional settings.
+Examples of function classes where a Donsker condition holds include functions of a
+single variable that have total variation bounded by 1 and functions x7→f(x) that have
+r >dim(x)/2 uniformly bounded derivatives. As a further example, functions composed
+from function classes with VC dimensions bounded by pthrough a fixed number of
+algebraic and monotone transforms are Donsker. However, this property will no longer
+hold if we let dim( x) grow to infinity with the sample size as this increase in dimension
+would require that the VC dimension also increases with n. More generally, Donsker
+conditions are easily violated once dimensions get large. A major point of departure
+of the present work from the classical literature on semiparametric estimation is its
+explicit focus on high-complexity/entropy cases. One way to analyze the problem of
+estimation in high-entropy cases is to see to what degree equicontinuity results continue
+to hold while allowing moderate growth of the complexity/entropy of GN. Examples of
+papers taking this approach in an approximately sparse settings are Belloni et al. (2017),
+Belloni et al. (2014), Belloni et al. (2016), Chernozhukov et al. (2015b), Javanmard
+and Montanari (2014a), van de Geer et al. (2014), and Zhang and Zhang (2014). In
+all of these examples, entropy growth must be limited in what may be very restrictive
+ways. The entropy conditions rule out the contrived overfitting example mentioned above,
+which does approximate realistic examples, and may otherwise place severe restrictions
+on the model. For example, in Belloni et al. (2010) and Belloni et al. (2012), the optimal
+instrument needs to be sparse of order s≪√n.
+A key device that we use to avoid strong entropy conditions is cross-fitting via sample
+splitting. Cross-fitting is a practical, efficient form of data splitting. Importantly, its use
+here is not simply as a device to make proofs elementary (which it does), but as a prac-
+tical method to allow us to overcome the overfitting/high-complexity phenomena that
+commonly arise in data analysis based on highly adaptive ML methods. Our treatment
+builds upon the sample-splitting ideas employed in Belloni et al. (2010) and Belloni et al.
+(2012) who considered sample-splitting in a high-dimensional sparse optimal IV model to
+weaken the sparsity condition mentioned in the previous paragraph to s≪n. This work
+in turn was inspired by Angrist and Krueger (1995). We also build on Ayyagari (2010)
+and Robins et al. (2013), where ML methods and sample splitting were used in the esti-
+mation of a partially linear model of the effects of pollution while controlling for several
+covariates. We use the term “cross-fitting” to characterize our recommended procedure,
+partly borrowing the jargon from Fan et al. (2012) which employed a slightly different
+form of sample-splitting to estimate the scale parameter in a high-dimensional sparse
+regression. Of course, the use of sample-splitting to relax entropy conditions has a long
