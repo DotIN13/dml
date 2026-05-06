@@ -196,7 +196,7 @@
 
 			<!-- 3. The Solution -->
 			<section>
-				<h2>3. The Solution: DML</h2>
+				<h2>3. The Solution: DML for PLR</h2>
 				<p>To safely extract $\theta_0$, we must introduce two critical, mathematically sound components:</p>
 				<ol>
 					<li><strong>Neyman Orthogonalization</strong> (to eliminate Regularization Bias).</li>
@@ -247,8 +247,6 @@
 					</li>
 					<li>Estimate the parameter $\check{\theta}_{0,k}$ on the strictly untouched data $I_k$.</li>
 				</ul>
-				<p>This completely severs the mathematical correlation between the ML estimation errors and the
-					structural noise in the estimation set.</p>
 			</section>
 
 			<!-- 4. Proving Orthogonality -->
@@ -263,7 +261,7 @@
 					<li>$\eta$: The nuisance parameter functions (ML models).</li>
 					<li>Calculated using a <strong>Gateaux derivative</strong> (pathwise derivative).</li>
 				</ul>
-				<p><em>In plain English:</em> Evaluating the rate of change of the score at the true causal parameter
+				<p><b>In plain English:</b> Evaluating the rate of change of the score at the true causal parameter
 					with respect to small ML errors is exactly zero.</p>
 			</section>
 
@@ -274,9 +272,13 @@
 				<div class="math-block">
 					$$\eta_r = \eta_0 + r(\eta - \eta_0)$$
 				</div>
-				<p>For the PLR score function $\psi = (Y - D\theta - g(X))(D - m(X))$:</p>
-				<div class="math-block">
-					$$g_r = g_0 + r(\hat{g} - g_0) \quad \text{and} \quad m_r = m_0 + r(\hat{m} - m_0)$$
+				<p>For the PLR score function $\psi = (Y - D\theta - g(X))(D - m(X))$,</p>
+				<p>
+					We plug in $g_r = g_0 + r(\hat{g} - g_0)$ and $m_r = m_0 + r(\hat{m} - m_0)$:
+				<p>
+				<div class="math-block" style="font-size: 0.7em;">
+					$$\psi(r) = \Big( \underbrace{(Y - D\theta_0 - g_0)}_{U} - r(\hat{g} - g_0) \Big) \Big(
+					\underbrace{(D - m_0)}_{V} - r(\hat{m} - m_0) \Big)$$
 				</div>
 			</section>
 
@@ -284,10 +286,9 @@
 				<h2>Evaluating the Derivative</h2>
 				<p>Taking the partial derivative with respect to $r$ using the product rule, and evaluating at $r=0$
 					(the truth):</p>
-				<div class="math-block">
-					$$ \left. \frac{\partial}{\partial r} \psi \right|_{r=0} = -(\hat{g} - g_0) \underbrace{(D -
-					m_0)}_{V} - \underbrace{(Y - D\theta_0 - g_0)}_{U} (\hat{m} - m_0) $$
-				</div>
+				<div class="math-block" style="font-size: 0.55em;">
+					$$\frac{\partial}{\partial r} \psi(r) = -(\hat{g} - g_0) \Big( V - r(\hat{m} - m_0) \Big)
+					+\Big( U - r(\hat{g} - g_0) \Big) \Big( -(\hat{m} - m_0) \Big)$$ </div>
 				<p>Taking the expectation $\mathbb{E}_P$:</p>
 				<div class="math-block">
 					$$\mathbb{E}_P \left[ -(\hat{g} - g_0) V - U (\hat{m} - m_0) \right] = 0$$
@@ -344,7 +345,7 @@
 			</section>
 
 			<section>
-				<h2>Applications: Partially Linear IV Models</h2>
+				<h2>6. Applications: Partially Linear IV Models</h2>
 				<p>What if the treatment $D$ is endogenous (correlated with $U$)? We must introduce an Instrumental
 					Variable $Z$ that affects $D$ but is independent of $U$.</p>
 				<div class="math-block">
@@ -358,10 +359,9 @@
 					$Z$, and $r(X)$ predicting $D$.</p>
 			</section>
 
-			<!-- 7. Heterogeneous Effects -->
 			<section>
-				<h2>7. Fully Heterogeneous Treatment Effects</h2>
-				<p>Section 5 drops the constant, additive effect assumption. Treatment $D$ can now fully interact with
+				<h2>6. Applications: Interaction Models</h2>
+				<p>Now we drop the constant, additive effect assumption. Treatment $D$ can now fully interact with
 					covariates $X$:</p>
 				<div class="math-block">
 					$$Y = g_0(D, X) + U$$
@@ -376,9 +376,9 @@
 			</section>
 
 			<section>
-				<h2>The Doubly Robust Estimator</h2>
+				<h2>Doubly Robust Estimator for ATE</h2>
 				<p>The Neyman orthogonal score for the ATE is the classic Robins-Rotnitzky Doubly Robust estimator:</p>
-				<div class="math-block" style="font-size: 0.8em;">
+				<div class="math-block" style="font-size: 0.55em;">
 					$$\psi = \underbrace{(g(1,X) - g(0,X)) - \theta}_{\text{Imputation (Outcome Regression)}} +
 					\underbrace{\frac{D(Y - g(1,X))}{m(X)} - \frac{(1 - D)(Y - g(0,X))}{1 - m(X)}}_{\text{IPW Error
 					Correction}}$$
@@ -408,15 +408,63 @@
 
 			<!-- 8. Empirical Examples -->
 			<section>
-				<h2>8. Empirical Validations</h2>
+				<h2>Empirical 1: PA Reemployment Bonus (RCT)</h2>
 				<ul>
-					<li><strong>PA Reemployment Bonus (RCT):</strong> Clean math showing a cash bonus systematically
-						reduces unemployment duration (ATE $\approx -0.08$).</li>
-					<li><strong>401(k) Eligibility (Observational):</strong> Stripped away heavy income/education
-						confounding variables. The naive estimate ($\$19,559$) dropped down to the true causal effect
-						($\sim \$8,000$).</li>
-					<li><strong>Institutions and Growth (IV):</strong> Controlled for complex geography to show strong,
-						inclusive institutions (property rights) inherently cause higher GDP.</li>
+					<li><strong>The Question:</strong> Does giving unemployed workers a cash bonus incentivize them to
+						find a job faster?</li>
+					<li><strong>The Setup:</strong> Re-examination of a 1980s Dept. of Labor experiment. Individuals
+						were randomly assigned to receive a cash bonus if they found a job quickly and kept it.</li>
+					<li><strong>The Findings:</strong>
+						<ul>
+							<li>Because this was a Randomized Controlled Trial (RCT), the confounding bias is minimal.
+							</li>
+							<li>Across all ML methods tested, the Average Treatment Effect (ATE) was consistently
+								negative, ranging from <strong>-0.073 to -0.085</strong>.</li>
+							<li>Confirms that the cash bonus significantly reduced the amount of time people spent on
+								unemployment.</li>
+						</ul>
+					</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Empirical 2: 401(k) Eligibility (Observational)</h2>
+				<ul>
+					<li><strong>The Question:</strong> Does having a 401(k) make you wealthier, or do wealthier people
+						tend to get jobs that offer 401(k)s?</li>
+					<li><strong>The Setup:</strong> Not randomly assigned; highly correlated with income, education, and
+						age. DML is used to flexibly control for all confounding variables simultaneously.</li>
+					<li><strong>The Findings:</strong>
+						<ul>
+							<li><strong>Naive Estimate:</strong> Without controlling for outside factors, 401(k)
+								eligibility appears to increase net financial assets by an enormous
+								<strong>$19,559</strong>.
+							</li>
+							<li><strong>DML Estimate:</strong> Once machine learning strips away confounding variables,
+								the true ATE drops significantly to between <strong>7,170 and 9,247 USD</strong>.</li>
+						</ul>
+					</li>
+					<li><strong>Takeaway:</strong> The naive estimate was wildly inflated because simple models fail to capture the complex, non-linear effects of income and education. DML flexibly strips away this complex confounding, yielding a more conservative, but mathematically accurate causal effect.</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Empirical 3: Institutions and Growth (IV)</h2>
+				<ul>
+					<li><strong>The Question:</strong> Do strong institutions (like property rights) cause higher
+						economic growth (GDP)?</li>
+					<li><strong>The Setup:</strong> Reverse causality prevents direct measurement. Researchers use an
+						Instrumental Variable (IV): <em>European settler mortality rates</em>, which historically
+						dictated whether colonial institutions were inclusive or extractive.</li>
+					<li><strong>The Findings:</strong>
+						<ul>
+							<li>DML controls for complex geographic confounders (e.g., distance from the equator,
+								continent).</li>
+							<li>The original 2001 paper estimated an effect size of <strong>1.10</strong> using basic
+								linear controls.</li>
+							<li>The DML estimates are slightly more conservative (<strong>0.73 to 1.00</strong>). This demonstrates that flexibly controlling for geographic confounders with ML removes subtle upward biases that basic linear models miss, resulting in a more trustworthy, unbiased causal parameter.</li>
+						</ul>
+					</li>
 				</ul>
 			</section>
 
@@ -430,9 +478,46 @@
 					<li><strong>Sample Splitting Variance:</strong> The statistical noise introduced by cross-fitting is
 						negligible relative to the overall magnitude of the conclusions.</li>
 				</ol>
-				<br><br>
-				<p class="highlight-text center-text" style="font-size: 1.1em; padding-top: 20px;">DML allows
-					researchers to safely leverage modern ML algorithms for rigorous causal inference.</p>
+			</section>
+
+			<!-- Discussion Questions -->
+			<section>
+				<h2>Discussion Questions (1/2)</h2>
+				<ul>
+					<li style="margin-bottom: 15px;"><strong>Architecture:</strong> DML relies on Neyman orthogonality
+						and cross-fitting to isolate the treatment effect from regularization bias. <b
+							style="font-style:italic; color: #19629e">How does this
+							architecture differ from representation-learning approaches</b> to causal inference, like
+						TARNet or CFR models? Are they solving similar problems from different ends?</li>
+					<li style="margin-bottom: 15px;"><strong>Interpretability:</strong> The framework treats confounding
+						models strictly as "nuisance" parameters. <b style="font-style:italic; color: #19629e">Do we
+							lose
+							valuable insight into our confounders</b> by shoving them into black-box models
+						to extract a clean ATE?</li>
+					<li style="margin-bottom: 15px;"><strong>Scaling:</strong> Imagine our confounder $X$ is
+						high-dimensional unstructured text. Considering the $S$ times of $k$-fold model fitting, <b
+							style="font-style:italic; color: #19629e">what specific computational bottlenecks would we
+							be hit</b> when trying to push embeddings of that scale through the cross-fitted DML
+						pipeline?</li>
+				</ul>
+			</section>
+
+			<section>
+				<h2>Discussion Questions (2/2)</h2>
+				<ul>
+					<li style="margin-bottom: 20px;"><strong>Dynamic Systems:</strong> The mathematical foundation of
+						DML assumes i.i.d. draws from a static data-generating process. <b
+							style="font-style:italic; color: #19629e">How does this hold up in an
+							environment defined by institutional dynamics</b>, where agents adapt and alter their
+						behavior
+						based
+						on past interventions? Can cross-fitting survive these feedback loops?</li>
+					<li style="margin-bottom: 20px;"><strong>Unobserved Confounders:</strong> DML handles the statistics
+						of high-dimensional data, ensuring no regularization bias. However, we still face omitted
+						variable bias if a key confounder is missing. <b style="font-style:italic; color: #19629e">Can
+							we leverage the machine learning models
+							trained in the process to inform or diagnose such risks for causal bias?</b></li>
+				</ul>
 			</section>
 
 		</div>
